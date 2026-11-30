@@ -83,3 +83,15 @@ test("an app's migrations may only create tables under its name", () => {
     /migration 1 creates "viewed"/,
   );
 });
+
+test("two apps in one registry each make a markdown block anchor type, under names of their own", () => {
+  const diffs = markdownBlock({ tokenize: () => ({ tokens: [] }) });
+  const docs = markdownBlock({ tokenize: () => ({ tokens: [] }), name: "docs.block" });
+  const registry = new Registry().register({ name: "diffs", anchorTypes: [diffs], documentTypes: [documentType({ name: "diffs.description", anchorTypes: ["markdown.block"] })] });
+  assert.throws(() => registry.register({ name: "other", anchorTypes: [markdownBlock({ tokenize: () => ({ tokens: [] }) })] }), /"markdown.block" is already registered/);
+  registry.register({ name: "docs", anchorTypes: [docs], documentTypes: [documentType({ name: "docs.doc", anchorTypes: ["docs.block"] })] });
+  assert.equal(registry.anchorType("docs.block"), registry.apps()[1]!.anchorTypes[0], "a refused app leaves nothing behind");
+  assert.ok(registry.allows("docs.doc", "docs.block"));
+  assert.ok(!registry.allows("docs.doc", "markdown.block"));
+  assert.throws(() => new Registry().register({ name: "docs", anchorTypes: [markdownBlock({ tokenize: () => ({ tokens: [] }), name: "notes.block" })] }), /must be named under its app/);
+});

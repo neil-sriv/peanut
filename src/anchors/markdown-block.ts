@@ -63,6 +63,13 @@ export interface MarkdownBlockOptions {
    * (diffview's descriptions store a title and a body together).
    */
   tokenize(content: string): { tokens: MarkdownToken[]; lineOffset?: number; source?: string };
+  /**
+   * The anchor type's name: "markdown.block" unless given. An app names its
+   * own ("mdview.block") when it shares a registry with another app that
+   * makes one too, since a registry holds one anchor type per name and each
+   * app's tokenizer finds its own blocks.
+   */
+  name?: string;
 }
 
 const BLOCK_KIND_BY_TOKEN: Record<string, BlockKind> = {
@@ -217,9 +224,10 @@ const PARSED_REVISIONS = 32;
  * the app's own markdown-it setup: `tokenize(content)` returns
  * `{tokens, lineOffset}`, where `lineOffset` counts front matter lines cut
  * off before parsing. Each app makes its own because which plugins run
- * changes the tokens, and so the blocks' hashes.
+ * changes the tokens, and so the blocks' hashes. Two apps in one registry
+ * each need a `name` of their own.
  */
-export function markdownBlock({ tokenize }: MarkdownBlockOptions): AnchorType<BlockAnchor, BlockPlacement, BlockSpec> {
+export function markdownBlock({ tokenize, name = "markdown.block" }: MarkdownBlockOptions): AnchorType<BlockAnchor, BlockPlacement, BlockSpec> {
   const cache = new Map<string, { blocks: Block[]; source: string }>();
   const parsedOf = (revision: Revision): { blocks: Block[]; source: string } => {
     let parsed = cache.get(revision.sha256);
@@ -233,7 +241,7 @@ export function markdownBlock({ tokenize }: MarkdownBlockOptions): AnchorType<Bl
   const blocksOf = (revision: Revision): Block[] => parsedOf(revision).blocks;
 
   return {
-    name: "markdown.block",
+    name,
 
     /**
      * spec names the block one of three ways: {blockIndex} (the viewer's
