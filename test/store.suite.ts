@@ -11,6 +11,12 @@ export interface StoreHarness {
   open: (registry: Registry) => Promise<{ store: Store; again: (registry: Registry) => Promise<Store>; dir?: string }>;
   /** Set for the node driver, whose database is a file. */
   sqliteFileExists?: (dir: string) => boolean;
+  /**
+   * Set for the node driver, which several OS processes share. `open` opens
+   * the store in `dir` from a new process at the moment `at`, and resolves to
+   * "ok" or the error it hit.
+   */
+  processes?: { freshDir: () => string; open: (dir: string, at: number) => Promise<string> };
 }
 
 const md = new MarkdownIt();
@@ -367,4 +373,17 @@ function comment(store: Store, { key = "a/plan.md", spec = { quote: "drifted apa
   assert.deepEqual(Object.keys(store.thread(id).thread.anchor).sort(), ["blockSha", "ordinal", "start"]);
   assert.equal(store.thread(id).thread.anchor.start, 15);
 });
+
+  const processes = h.processes;
+  if (processes) {
+    h.test("several processes opening a store that does not exist yet all get it", async () => {
+      // Opened together, a fresh file's switch to WAL failed in some process most rounds.
+      for (let round = 0; round < 5; round++) {
+        const dir = processes.freshDir();
+        const at = Date.now() + 400;
+        const results: string[] = await Promise.all(Array.from({ length: 8 }, () => processes.open(dir, at)));
+        assert.deepEqual(results.filter((r) => r !== "ok"), [], `round ${round}`);
+      }
+    });
+  }
 }
