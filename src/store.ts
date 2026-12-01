@@ -115,6 +115,10 @@ export interface DocumentSummary {
   key: string;
   createdAt: string;
   threads: number;
+  /** Unresolved threads whose turn is the human's: an agent answered, or suggested resolving. Drafts count on neither side. */
+  waitingOnHuman: number;
+  /** Unresolved threads whose turn is an agent's: the human spoke last. */
+  waitingOnAgent: number;
 }
 
 export interface ReadOptions {
@@ -280,11 +284,13 @@ export class Store {
     return this.#get<DocumentRow>("SELECT * FROM documents WHERE type = ? AND key = ?", type, key) ?? null;
   }
 
-  /** Tracked documents matching `filter`, by type and key, with how many threads each has. */
+  /** Tracked documents matching `filter`, by type and key, with how many threads each has, and whose turn its unresolved ones are. */
   documents(filter: DocumentFilter = null): DocumentSummary[] {
     const where = filterSql(filter);
     return this.#all<DocumentSummary>(
-      `SELECT d.type, d.key, d.created_at AS createdAt, (SELECT count(*) FROM threads t WHERE t.document_id = d.id) AS threads
+      `SELECT d.type, d.key, d.created_at AS createdAt, (SELECT count(*) FROM threads t WHERE t.document_id = d.id) AS threads,
+         (SELECT count(*) FROM threads t JOIN thread_facts f ON f.thread_id = t.id WHERE t.document_id = d.id AND f.waiting_on = 'human') AS waitingOnHuman,
+         (SELECT count(*) FROM threads t JOIN thread_facts f ON f.thread_id = t.id WHERE t.document_id = d.id AND f.waiting_on = 'agent') AS waitingOnAgent
        FROM documents d WHERE ${where.sql} ORDER BY d.type, d.key`,
       ...where.params,
     );

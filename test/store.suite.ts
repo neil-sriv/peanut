@@ -177,6 +177,26 @@ function comment(store: Store, { key = "a/plan.md", spec = { quote: "drifted apa
   assert.equal(reopened.waitingOn, "agent");
 });
 
+  h.test("document summaries count unresolved threads by whose turn they are", async () => {
+  const { pages, store } = await setup(h);
+  pages.set("a/plan.md", PLAN);
+  const counts = () => store.documents().map((d) => [d.threads, d.waitingOnHuman, d.waitingOnAgent]);
+  const first = comment(store);
+  const second = comment(store, { spec: { quote: "One library." } });
+  comment(store, { spec: { quote: "Why" }, pending: true });
+  assert.deepEqual(counts(), [[3, 0, 2]], "a draft is on neither side");
+
+  store.reply(first, "Because of the drift.", AGENT);
+  assert.deepEqual(counts(), [[3, 1, 1]]);
+  store.setStatus(second, "suggested", AGENT, "Reworded it.");
+  assert.deepEqual(counts(), [[3, 2, 0]]);
+  store.setStatus(first, "resolved", HUMAN);
+  store.setStatus(second, "resolved", HUMAN);
+  assert.deepEqual(counts(), [[3, 0, 0]]);
+  store.setStatus(second, "open", HUMAN);
+  assert.deepEqual(counts(), [[3, 0, 1]], "reopening hands it back to the agent");
+});
+
   h.test("a human reply reopens a suggested thread, and an agent reply does not", async () => {
   const { pages, store } = await setup(h);
   pages.set("a/plan.md", PLAN);
