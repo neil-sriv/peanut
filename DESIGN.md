@@ -6,6 +6,17 @@ diffview each grew a copy of this, with diffview's forked from mdview's, and
 the copies have drifted. This pulls the shared part into one library both
 apps build on.
 
+## Where it stands
+
+Both apps now live in one program, galley: diffview is its diff view and
+mdview its docs view. Each still registers as its own peanut app, under its
+old name, so the names below still hold. galley opens a single store for
+both, in `~/.galley`, with both apps in one registry. The docs app names its
+block anchor type `mdview.block`, because a registry holds one anchor type
+per name and the two apps' renderers find different blocks. The shared front
+end lives in galley, not in peanut. The rest of this doc is the design as
+written before galley.
+
 ## Goals
 
 - **One model of a conversation.** Threads, messages, statuses, whose turn
@@ -116,7 +127,9 @@ share them:
 - `markdown.block`: today's identical `blocks.mjs`, plus the
   `successor()` both stores copy. An app makes its own with
   `markdownBlock({ tokenize })`, handing over its markdown-it setup, because
-  which plugins run changes the tokens, and so the blocks' hashes.
+  which plugins run changes the tokens, and so the blocks' hashes. Two apps
+  in one registry each make theirs under their own name, with
+  `markdownBlock({ tokenize, name: "mdview.block" })`.
 - `diffview.lines` and `diffview.file` stay in diffview. They parse the
   revision's patch, and read a file's unchanged lines from git, using the
   repo and commits in the revision's `meta`, only when a thread on those
@@ -162,9 +175,10 @@ peanut's file is `peanut.sqlite3`, beside the app's old store
 `threads`, `messages` and `versions` tables of its own shape, which the
 core's tables would collide with.
 
-Two apps can share a store by naming the same folder. Neither does by
-default, because nothing needs it now that each app's CLI covers only its
-own documents. Nesting peanut's own folder inside the app's
+Two apps can share a store, and galley's two do. It opens one store in its
+own folder for both, with both apps in one registry, so every process reads
+the same tables whichever view it serves. Nesting peanut's own folder inside
+the app's
 (`.mdview/.peanut/`) buys nothing: peanut's tables are already set apart
 from the app's by their names.
 
@@ -282,16 +296,18 @@ maps a placement to elements on the page.
 
 ## Plan
 
-1. This doc, then the shapes: types, registry, schema, the two built-in
-   anchor types.
-2. The store, ported from diffview's, which already does more: `apply`, the
-   `--after` cursor, more than one anchor kind. With it, finding the app's
-   folder and the config file.
-3. diffview on peanut, importing its old store. This is the hard one, so it goes
-   first.
-4. mdview on peanut.
-5. The shared CLI verbs, used by both apps.
-6. The shared front end.
+1. Done: this doc, then the shapes: types, registry, schema, the two
+   built-in anchor types.
+2. Done: the store, ported from diffview's, which already does more:
+   `apply`, the `--after` cursor, more than one anchor kind. With it,
+   finding the app's folder and the config file.
+3. Done: diffview on peanut, importing its old store. This is the hard one,
+   so it went first.
+4. Done: mdview on peanut.
+5. Not done: the shared CLI verbs, used by both apps. galley still has one
+   comments CLI per view.
+6. Done, in galley rather than peanut: the shared front end, in its
+   `public/shared/`.
 
 ## Decisions
 
@@ -301,7 +317,8 @@ maps a placement to elements on the page.
   machine, but not now.
 - **No cross-app CLI for now.** Agents use each app's comments CLI.
 - **One store per app by default**, in the app's own folder, at home or in a
-  project.
+  project. A program holding several apps, as galley does, opens one store
+  for all of them.
 - **Comments are not committed.** A project folder keeps comments next to the
   work, not in its history, so SQLite stays the only format and ids stay
   plain integers. When peanut creates a store in a project folder, it writes
