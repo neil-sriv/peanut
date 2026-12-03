@@ -31,7 +31,7 @@ function tables(db: Db): string[] {
 doTest("Durable Object SQLite accepts peanut's schema", () => {
   const db = doSqlite(storage());
   const ran = migrate(db, new Registry());
-  assert.deepEqual(ran, ["core:1"]);
+  assert.deepEqual(ran, ["core:1", "core:2"]);
 
   let foreignKeys = "pragma accepted";
   try {
@@ -62,6 +62,10 @@ doTest("Durable Object SQLite accepts peanut's schema", () => {
   );
   assert.equal(inserted?.id, 1);
   assert.equal(inserted?.pending, 1, "VIRTUAL generated column");
+  // core:2's triggers give a uid, made by randomblob(), to rows inserted without one.
+  const uids = db.get<{ thread: string; message: string }>("SELECT (SELECT uid FROM threads WHERE id = 1) AS thread, (SELECT uid FROM messages WHERE id = 1) AS message");
+  assert.match(uids?.thread ?? "", /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.match(uids?.message ?? "", /^[0-9a-f]{8}-[0-9a-f]{4}-4/);
   assert.deepEqual(db.get("SELECT draft, waiting_on FROM thread_facts"), { draft: 1, waiting_on: null });
 
   db.run("UPDATE messages SET sent_at = ? WHERE id = 1", now);
